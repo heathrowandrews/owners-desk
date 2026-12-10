@@ -140,19 +140,7 @@
           e.stopPropagation();
           desk.querySelectorAll(".d-icon.sel").forEach((el) => el.classList.remove("sel"));
           btn.classList.add("sel");
-          if (window.matchMedia("(max-width: 600px)").matches) {
-            openWindow(piece.slug);
-          }
-        });
-        btn.addEventListener("dblclick", (e) => {
-          e.stopPropagation();
           openWindow(piece.slug);
-        });
-        btn.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            openWindow(piece.slug);
-          }
         });
         desk.appendChild(btn);
       });

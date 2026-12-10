@@ -112,6 +112,16 @@ class DemoSmokeTests(unittest.TestCase):
         self.check_width(page)
         self.capture(page, "phone-notes")
 
+    def test_open_a_tool_with_one_click(self):
+        page = self.open_desk()
+        icon = page.locator('#desktop button[data-slug="welcome"]')
+        icon.click()
+        frame = page.frame_locator('iframe[title="Welcome & Tribute"]')
+        expect(frame.get_by_role("heading", name="Welcome to Owner's Desk")).to_be_visible()
+        frame.get_by_role("button", name="Open Agent Inbox").click()
+        expect(page.locator('.win.front[data-slug="inbox"]')).to_be_visible()
+        self.check_width(page)
+
     def test_demo_empty_windows(self):
         def empty_counts(route):
             response = route.fetch()

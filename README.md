@@ -15,7 +15,7 @@ Open the launcher for your system.
 | Windows | **start.bat** |
 | Linux | **Start Desk.desktop**. If your file manager asks, select **Allow Launching**. |
 
-Your browser opens the desk. Keep the launcher window open while you work. Press **Ctrl+C** in that window to stop.
+Your browser opens the desk. Select a tool once to open it. Keep the launcher window open while you work. Press **Ctrl+C** in that window to stop.
 You can also run `python3 desk.py` from the project folder. Get Python from [python.org](https://www.python.org/downloads/).
 
 ## Try the print room
