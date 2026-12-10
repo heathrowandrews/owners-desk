@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en" data-look="xp">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>T3 Code</title>
+  <link rel="stylesheet" href="/station/kit.css">
+  <style>
+    #t3-frame { width: 100%; height: 100%; border: 0; display: none; background: #ffffff; }
+    #t3-setup { padding: 14px; overflow: auto; height: 100%; }
+    .t3-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (min-width: 601px) {
+      .t3-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      .t3-tiles .tile-card:last-child { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Calm window header: native menus only, zero extra top strips -->
+    <div class="menubar" id="menus"></div>
+    <main class="app-body flush">
+      <iframe id="t3-frame" title="T3 Code workspace" allow="clipboard-read; clipboard-write; microphone"></iframe>
+      <div id="t3-setup">
+        <div class="tiles t3-tiles">
+          <div class="tile-card">
+            <div class="t-label">Connection</div>
+            <div class="t-val" id="t3-state-val">Checking…</div>
+            <div class="t-sub" id="t3-state-sub">Local bridge</div>
+          </div>
+          <div class="tile-card">
+            <div class="t-label">Privacy</div>
+            <div class="t-val" style="font-size:15px;padding-top:2px">Loopback</div>
+            <div class="t-sub">Local machine only</div>
+          </div>
+          <div class="tile-card">
+            <div class="t-label">Server URL</div>
+            <div class="t-val" style="font-size:13px;padding-top:4px" id="t3-url-val">http://127.0.0.1:18968</div>
+            <div class="t-sub">Change under Tools → Options</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Connect T3 Code in 2 steps</h2>
+          <div class="flow">
+            <span class="flow-step done">1. Open Owner's Desk</span>
+            <span class="flow-arrow">→</span>
+            <span class="flow-step active">2. Start local T3 Code</span>
+            <span class="flow-arrow">→</span>
+            <span class="flow-step">3. Code in this window</span>
+          </div>
+          <p>Owner's Desk puts your local T3 Code server inside this calm window. Start T3 Code in a terminal, then click <strong>Check Connection</strong>.</p>
+          <pre class="code"># Start T3 Code locally (Node 20+):
+npx t3
+
+# Or bind a fixed local port:
+t3 serve --host 127.0.0.1 --port 18968</pre>
+          <div class="btn-row">
+            <button type="button" class="btn primary" id="btn-check">Check Connection</button>
+            <button type="button" class="btn" id="btn-options">Set Server URL…</button>
+            <button type="button" class="btn" id="btn-inbox">Open Agent Inbox</button>
+          </div>
+        </div>
+
+        <details class="fold">
+          <summary>Send agent approvals to your XP taskbar</summary>
+          <p style="margin-top:6px">Any agent in T3 Code can send a review card to your Agent Inbox with one local command:</p>
+          <pre class="code">./scripts/notify-inbox.sh "Tests passed" "Ready for your review." "T3 Code"</pre>
+        </details>
+      </div>
+    </main>
+    <footer class="statusbar">
+      <span class="sb-group"><span id="sb-conn">Checking T3 Code…</span></span>
+      <span class="sb-group"><span id="sb-url">127.0.0.1:18968</span></span>
+    </footer>
+  </div>
+
+  <script src="/station/kit.js"></script>
+  <script>
+    let currentUrl = "http://127.0.0.1:18968";
+    let proxyUrl = "";
+    let viewMode = "auto";
+    let lastConnected = null;
+
+    async function checkStatus() {
+      document.getElementById("sb-conn").textContent = "Checking local T3 Code…";
+      try {
+        const data = await DeskKit.api("/api/t3/status");
+        currentUrl = data.url || currentUrl;
+        proxyUrl = data.proxy_url || "/t3-proxy/";
+        const address = new URL(currentUrl).origin;
+        document.getElementById("t3-url-val").textContent = address;
+        document.getElementById("sb-url").textContent = address;
+        document.getElementById("sb-conn").textContent = data.message || (data.connected ? "Connected" : "Offline");
+
+        const frame = document.getElementById("t3-frame");
+        const setup = document.getElementById("t3-setup");
+        if (data.connected && viewMode !== "status") {
+          document.getElementById("t3-state-val").textContent = "Connected";
+          document.getElementById("t3-state-sub").textContent = "Live inside window";
+          if (frame.getAttribute("src") !== proxyUrl) {
+            frame.setAttribute("src", proxyUrl);
+          }
+          frame.style.display = "block";
+          setup.style.display = "none";
+        } else {
+          document.getElementById("t3-state-val").textContent = data.connected ? "Connected" : "Waiting";
+          document.getElementById("t3-state-sub").textContent = data.connected ? "Status view active" : "Start T3 Code locally";
+          frame.style.display = "none";
+          setup.style.display = "block";
+        }
+        if (lastConnected !== data.connected) {
+          lastConnected = data.connected;
+          DeskKit.refreshDesktop();
+        }
+      } catch (err) {
+        document.getElementById("sb-conn").textContent = err.message;
+      }
+    }
+
+    function openOptions() {
+      DeskKit.showModal(
+        "T3 Code Options",
+        `<p>Enter the local loopback URL of your T3 Code server.</p>
+         <label class="muted" for="opt-t3-url">Local server URL</label>
+         <input type="password" autocomplete="off" spellcheck="false" id="opt-t3-url" class="field" style="margin-top:4px" value="${DeskKit.esc(currentUrl)}" placeholder="http://127.0.0.1:18968">`,
+        [
+          { label: "Cancel" },
+          {
+            label: "Save & Connect",
+            primary: true,
+            run: async (modal) => {
+              const val = modal.querySelector("#opt-t3-url").value.trim();
+              try {
+                await DeskKit.api("/api/pieces/t3-code/set-url", {
+                  method: "POST",
+                  body: JSON.stringify({ url: val }),
+                });
+                viewMode = "auto";
+                await checkStatus();
+              } catch (err) {
+                modal.querySelector("p").textContent = err.message;
+                return false;
+              }
+            },
+          },
+        ]
+      );
+    }
+
+    DeskKit.buildMenus(document.getElementById("menus"), [
+      {
+        label: "File",
+        items: [
+          { label: "Reconnect T3 Code", run: () => { viewMode = "auto"; checkStatus(); } },
+          { label: "Open in Browser Tab", run: () => window.open(currentUrl, "_blank", "noopener") },
+        ],
+      },
+      {
+        label: "View",
+        items: [
+          { label: "Workspace View", run: () => { viewMode = "auto"; checkStatus(); } },
+          { label: "Status & Setup View", run: () => { viewMode = "status"; checkStatus(); } },
+          "---",
+          { label: "Reload Frame", run: () => { const f = document.getElementById("t3-frame"); if (f.src) f.src = f.src; } },
+        ],
+      },
+      {
+        label: "Tools",
+        items: [
+          { label: "Options…", run: openOptions },
+          { label: "Open Agent Inbox", run: () => DeskKit.openPiece("inbox") },
+        ],
+      },
+      {
+        label: "Help",
+        items: [
+          {
+            label: "About T3 Code Bridge",
+            run: () => DeskKit.showModal(
+              "T3 Code Bridge",
+              "<p>Owner's Desk connects only to local loopback addresses (127.0.0.1 or localhost). Your code stays on your computer.</p>"
+            ),
+          },
+        ],
+      },
+    ]);
+
+    document.getElementById("btn-check").addEventListener("click", () => { viewMode = "auto"; checkStatus(); });
+    document.getElementById("btn-options").addEventListener("click", openOptions);
+    document.getElementById("btn-inbox").addEventListener("click", () => DeskKit.openPiece("inbox"));
+
+    checkStatus();
+  </script>
+</body>
+</html>

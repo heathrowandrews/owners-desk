@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en" data-look="xp">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome &amp; Tribute</title>
+  <link rel="stylesheet" href="/station/kit.css">
+  <style>
+    .hero-hill {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 10px;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+      background:
+        radial-gradient(ellipse 90% 60% at 22% 112%, #2f7d16, #57a629 65%, #84c949 95%, transparent 98%),
+        radial-gradient(ellipse 70% 45% at 88% 112%, #3d8a1e, #6cb638 80%, transparent 98%),
+        linear-gradient(180deg, #1f55d6 0%, #5294eb 58%, #bcd9f7 100%);
+    }
+    .hero-hill h1 { margin: 0 0 4px; font-size: 18px; line-height: 1.25; }
+    .hero-hill p { margin: 0; font-size: 12px; max-width: 540px; }
+    .tile-btn {
+      text-align: left;
+      cursor: pointer;
+      font: inherit;
+      width: 100%;
+    }
+    .tile-btn:hover { border-color: var(--pick); background: var(--hover); }
+    .launch-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 460px) {
+      .launch-grid { grid-template-columns: 1fr; }
+    }
+    .launch-card {
+      text-align: left;
+      background: var(--field);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      cursor: pointer;
+      color: var(--ink);
+      font: inherit;
+      min-height: 44px;
+    }
+    .launch-card:hover { border-color: var(--pick); background: var(--hover); }
+    .launch-card strong { display: block; margin-bottom: 3px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="menubar" id="menus"></div>
+    <main class="app-body">
+      <section class="hero-hill">
+        <h1>Welcome to Owner's Desk</h1>
+        <p>Open a tool. Use the taskbar to return to your work.</p>
+      </section>
+
+      <div class="tiles">
+        <button type="button" class="tile-card tile-btn" data-open="explorer">
+          <div class="t-label">Installed pieces</div>
+          <div class="t-val" id="piece-count">8</div>
+          <div class="t-sub">Open My Computer</div>
+        </button>
+        <button type="button" class="tile-card tile-btn" data-open="control-panel">
+          <div class="t-label">Looks</div>
+          <div class="t-val">9</div>
+          <div class="t-sub">Windows XP default</div>
+        </button>
+      </div>
+
+      <div class="launch-grid">
+        <button type="button" class="launch-card" data-open="t3-code">
+          <strong>Open T3 Code</strong>
+          <span class="muted">Run Claude Code, Codex, and local agents in one XP window.</span>
+        </button>
+        <button type="button" class="launch-card" data-open="inbox">
+          <strong>Open Agent Inbox</strong>
+          <span class="muted">Review agent asks and approve work with one click.</span>
+        </button>
+        <button type="button" class="launch-card" data-open="control-panel">
+          <strong>Switch Look</strong>
+          <span class="muted">Pick Windows XP, Quiet, Paper, Slate, Win95, or Aqua.</span>
+        </button>
+        <button type="button" class="launch-card" data-open="hello-world">
+          <strong>Build a Piece</strong>
+          <span class="muted">Copy the starter folder to add your own desktop app.</span>
+        </button>
+      </div>
+
+      <details class="fold">
+        <summary>About this tribute</summary>
+        <p>The green hill is a tribute to the Windows XP desktop. CSS draws the hill and sky.</p>
+      </details>
+    </main>
+    <footer class="statusbar">
+      <span class="sb-group"><span>Owner's Desk Open Source (MIT)</span></span>
+      <span class="sb-group"><span id="sb-state">Ready</span></span>
+    </footer>
+  </div>
+
+  <script src="/station/kit.js"></script>
+  <script>
+    DeskKit.buildMenus(document.getElementById("menus"), [
+      {
+        label: "File",
+        items: [
+          { label: "Open T3 Code", run: () => DeskKit.openPiece("t3-code") },
+          { label: "Open Agent Inbox", run: () => DeskKit.openPiece("inbox") },
+          { label: "Open Notes", run: () => DeskKit.openPiece("notes") },
+        ],
+      },
+      {
+        label: "View",
+        items: [
+          { label: "Display & Look…", run: () => DeskKit.openPiece("control-panel") },
+          { label: "System Health", run: () => DeskKit.openPiece("system-health") },
+        ],
+      },
+      {
+        label: "Help",
+        items: [
+          {
+            label: "About Owner's Desk",
+            run: () => DeskKit.showModal(
+              "About Owner's Desk",
+              "<p>A calm, local browser desktop for AI agents and T3 Code.</p><p class='muted'>Owner's Desk uses the MIT License.</p>"
+            ),
+          },
+        ],
+      },
+    ]);
+
+    document.querySelectorAll("[data-open]").forEach((btn) => {
+      btn.addEventListener("click", () => DeskKit.openPiece(btn.dataset.open));
+    });
+
+    DeskKit.api("/api/pieces").then((data) => {
+      document.getElementById("piece-count").textContent = String((data.pieces || []).length);
+    }).catch(() => {});
+  </script>
+</body>
+</html>

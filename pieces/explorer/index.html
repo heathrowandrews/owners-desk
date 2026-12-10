@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" data-look="xp">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Computer</title>
+  <link rel="stylesheet" href="/station/kit.css">
+  <style>
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+      gap: 10px;
+    }
+    .exp-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 10px 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--field);
+      color: var(--ink);
+      cursor: pointer;
+      text-align: center;
+      font: inherit;
+    }
+    .exp-item:hover { border-color: var(--pick); background: var(--hover); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="menubar" id="menus"></div>
+    <main class="app-body flush">
+      <div class="split">
+        <aside class="sidebar" id="cats"></aside>
+        <section class="main-pane">
+          <div class="icon-grid" id="grid"></div>
+        </section>
+      </div>
+    </main>
+    <footer class="statusbar">
+      <span class="sb-group"><span id="sb-count">0 items</span></span>
+      <span class="sb-group"><span>pieces/</span></span>
+    </footer>
+  </div>
+
+  <script src="/station/icons.js"></script>
+  <script src="/station/kit.js"></script>
+  <script>
+    let allPieces = [];
+    let currentCat = "All Pieces";
+
+    function render() {
+      const cats = ["All Pieces", ...new Set(allPieces.map((p) => p.category || "Workspace"))];
+      const side = document.getElementById("cats");
+      side.innerHTML = "";
+      cats.forEach((cat) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "row-item" + (cat === currentCat ? " sel" : "");
+        b.innerHTML = `<strong>${DeskKit.esc(cat)}</strong>`;
+        b.addEventListener("click", () => { currentCat = cat; render(); });
+        side.appendChild(b);
+      });
+
+      const list = currentCat === "All Pieces" ? allPieces : allPieces.filter((p) => (p.category || "Workspace") === currentCat);
+      document.getElementById("sb-count").textContent = `${list.length} items`;
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+      list.forEach((p) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "exp-item";
+        b.innerHTML = `${DeskIcons.svg(p.icon, 36)}<strong>${DeskKit.esc(p.name)}</strong><span class="muted">${DeskKit.esc(p.slug)}</span>`;
+        b.addEventListener("click", () => DeskKit.openPiece(p.slug));
+        grid.appendChild(b);
+      });
+    }
+
+    async function load() {
+      const data = await DeskKit.api("/api/pieces");
+      allPieces = data.pieces || [];
+      render();
+    }
+
+    DeskKit.buildMenus(document.getElementById("menus"), [
+      { label: "File", items: [{ label: "Refresh Pieces", run: load }] },
+      { label: "View", items: [{ label: "All Pieces", run: () => { currentCat = "All Pieces"; render(); } }] },
+      {
+        label: "Help",
+        items: [
+          {
+            label: "How to Add a Piece",
+            run: () => DeskKit.showModal(
+              "Add a Piece",
+              "<p>Copy <code>pieces/hello-world/</code> to a new folder inside <code>pieces/</code>, edit <code>piece.json</code>, and refresh Owner's Desk.</p>"
+            ),
+          },
+        ],
+      },
+    ]);
+
+    load();
+  </script>
+</body>
+</html>

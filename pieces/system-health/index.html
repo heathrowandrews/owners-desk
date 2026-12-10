@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-look="xp">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System Health</title>
+  <link rel="stylesheet" href="/station/kit.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div class="menubar" id="menus"></div>
+    <main class="app-body">
+      <div class="tiles">
+        <div class="tile-card">
+          <div class="t-label">Desk server</div>
+          <div class="t-val" id="h-ok">Online</div>
+          <div class="t-sub" id="h-up">Uptime 0s</div>
+        </div>
+        <div class="tile-card">
+          <div class="t-label">T3 Code bridge</div>
+          <div class="t-val" id="h-t3">Checking</div>
+          <div class="t-sub" id="h-t3-sub">Loopback only</div>
+        </div>
+        <div class="tile-card">
+          <div class="t-label">Installed pieces</div>
+          <div class="t-val" id="h-pieces">0</div>
+          <div class="t-sub">Modular folders</div>
+        </div>
+        <div class="tile-card">
+          <div class="t-label">Open asks</div>
+          <div class="t-val" id="h-inbox">0</div>
+          <div class="t-sub">In Agent Inbox</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Local runtime details</h2>
+        <table class="facts" id="h-facts"></table>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="btn-refresh">Refresh Status</button>
+          <button type="button" class="btn" id="btn-t3">Open T3 Code</button>
+        </div>
+      </div>
+    </main>
+    <footer class="statusbar">
+      <span class="sb-group"><span id="sb-state">Healthy</span></span>
+      <span class="sb-group"><span>127.0.0.1</span></span>
+    </footer>
+  </div>
+
+  <script src="/station/kit.js"></script>
+  <script>
+    async function load() {
+      const [health, boot] = await Promise.all([
+        DeskKit.api("/api/health"),
+        DeskKit.api("/api/bootstrap"),
+      ]);
+      document.getElementById("h-ok").textContent = health.ok ? "Online" : "Error";
+      document.getElementById("h-up").textContent = `Uptime ${health.uptime_sec}s`;
+      document.getElementById("h-t3").textContent = boot.t3.connected ? "Connected" : "Waiting";
+      document.getElementById("h-t3-sub").textContent = boot.t3.connected ? "Local server ready" : "Open T3 Code to connect";
+      document.getElementById("h-pieces").textContent = String((boot.pieces || []).length);
+      document.getElementById("h-inbox").textContent = String(boot.inbox_open || 0);
+
+      const rows = [
+        ["Version", `Owner's Desk v${health.version}`],
+        ["Platform", `${health.platform} · Python ${health.python}`],
+        ["Data folder", health.data_dir],
+        ["Active Look", boot.prefs.look],
+        ["Security", "Loopback 127.0.0.1 only, zero telemetry"],
+      ];
+      document.getElementById("h-facts").innerHTML = rows
+        .map(([k, v]) => `<tr><td>${DeskKit.esc(k)}</td><td>${DeskKit.esc(v)}</td></tr>`)
+        .join("");
+      document.getElementById("sb-state").textContent = `Checked at ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+    }
+
+    DeskKit.buildMenus(document.getElementById("menus"), [
+      { label: "File", items: [{ label: "Refresh Status", run: load }] },
+      { label: "Tools", items: [{ label: "Open T3 Code", run: () => DeskKit.openPiece("t3-code") }] },
+    ]);
+
+    document.getElementById("btn-refresh").addEventListener("click", load);
+    document.getElementById("btn-t3").addEventListener("click", () => DeskKit.openPiece("t3-code"));
+    load();
+  </script>
+</body>
+</html>

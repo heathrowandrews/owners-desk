@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en" data-look="xp">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Owner's Desk</title>
+  <link rel="stylesheet" href="/station/desk.css">
+  <link rel="stylesheet" href="/station/looks.css">
+</head>
+<body>
+  <main id="desktop" aria-label="Desktop icons"></main>
+  <div id="snap-guide" aria-hidden="true"></div>
+  <section id="windows" aria-label="Open windows"></section>
+
+  <!-- Start menu -->
+  <nav id="start-menu" aria-label="Start menu">
+    <div class="sm-head">
+      <div class="sm-avatar" id="sm-avatar"></div>
+      <span id="sm-owner">Owner</span>
+    </div>
+    <div class="sm-cols">
+      <div class="sm-left" id="sm-pinned"></div>
+      <div class="sm-right" id="sm-places"></div>
+    </div>
+    <div class="sm-foot">
+      <button type="button" id="sm-find">Quick Find</button>
+      <button type="button" id="sm-switch-look">Switch Look…</button>
+      <button type="button" id="sm-close-all">Close All</button>
+    </div>
+  </nav>
+
+  <!-- Right-click desktop menu -->
+  <div id="ctx-menu" role="menu">
+    <button type="button" data-ctx="welcome">Welcome &amp; Tribute</button>
+    <button type="button" data-ctx="t3-code">Open T3 Code</button>
+    <button type="button" data-ctx="inbox">Open Agent Inbox</button>
+    <div class="sep"></div>
+    <button type="button" data-ctx="tile">Tile Windows Side by Side</button>
+    <button type="button" data-ctx="cascade">Cascade Windows</button>
+    <div class="sep"></div>
+    <button type="button" data-ctx="control-panel">Display &amp; Look Properties…</button>
+    <button type="button" data-ctx="refresh">Refresh Desktop</button>
+  </div>
+
+  <!-- Quick Launcher (Ctrl+K or Cmd+Space) -->
+  <div id="spotlight" role="dialog" aria-modal="true" aria-label="Quick launch">
+    <div class="spot-box">
+      <input id="spot-input" type="search" placeholder="Type a program or piece name…" autocomplete="off">
+      <div id="spot-results"></div>
+    </div>
+  </div>
+
+  <!-- Taskbar -->
+  <footer id="dock" role="toolbar" aria-label="Taskbar">
+    <button id="start-btn" type="button" aria-haspopup="true" aria-expanded="false">
+      <span id="start-mark"></span>
+      <span>start</span>
+    </button>
+    <div id="tasks" aria-label="Open programs"></div>
+    <div id="tray" aria-label="System tray">
+      <button type="button" class="tray-btn" id="tray-t3" title="T3 Code status">
+        <span class="dot warn" id="tray-t3-dot"></span>
+        <span>T3</span>
+      </button>
+      <button type="button" class="tray-btn" id="tray-inbox" title="Agent Inbox">
+        <span id="tray-inbox-icon"></span>
+        <span class="badge" id="tray-inbox-badge" hidden>0</span>
+      </button>
+      <button type="button" class="tray-btn" id="tray-search" title="Quick launch (Ctrl+K)">Find</button>
+      <span id="clock" aria-live="off"></span>
+    </div>
+  </footer>
+
+  <script src="/station/icons.js"></script>
+  <script>
+  (function () {
+    const state = {
+      pieces: [],
+      demo: false,
+      prefs: { look: "xp", owner_name: "Owner", autohide_taskbar: false, show_welcome: true },
+      windows: new Map(),
+      z: 30,
+      frontSlug: null,
+      inboxOpen: 0,
+      t3Connected: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    function applyPrefs(prefs) {
+      state.prefs = Object.assign({}, state.prefs, prefs || {});
+      const look = state.prefs.look || "xp";
+      document.documentElement.setAttribute("data-look", look);
+      document.body.classList.toggle("autohide", !!state.prefs.autohide_taskbar);
+      $("sm-owner").textContent = state.prefs.owner_name || "Owner";
+
+      if (state.prefs.wallpaper_url) {
+        document.body.style.backgroundImage = `url("${state.prefs.wallpaper_url.replace(/"/g, "")}")`;
+        document.body.style.backgroundSize = "cover";
+        document.body.style.backgroundPosition = "center";
+      } else {
+        document.body.style.backgroundImage = "";
+        document.body.style.backgroundSize = "";
+        document.body.style.backgroundPosition = "";
+      }
+
+      // Broadcast look change to every open window
+      state.windows.forEach((winObj) => {
+        if (winObj.iframe && winObj.iframe.contentWindow) {
+          winObj.iframe.contentWindow.postMessage({ desk: "look", look }, location.origin);
+        }
+      });
+    }
+
+    function updateClock() {
+      const d = new Date();
+      $("clock").textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    }
+
+    function updateTray() {
+      const badge = $("tray-inbox-badge");
+      badge.textContent = String(state.inboxOpen);
+      badge.hidden = state.inboxOpen <= 0;
+      const dot = $("tray-t3-dot");
+      dot.classList.toggle("warn", !state.t3Connected);
+      $("tray-t3").title = state.t3Connected ? "T3 Code: Connected" : "T3 Code: Ready to connect";
+    }
+
+    function renderDesktop() {
+      const desk = $("desktop");
+      desk.innerHTML = "";
+      state.pieces.filter((p) => p.desktop).forEach((piece) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "d-icon";
+        btn.dataset.slug = piece.slug;
+        btn.innerHTML = `${DeskIcons.svg(piece.icon, 36)}<span class="d-label">${esc(piece.name)}</span>`;
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          desk.querySelectorAll(".d-icon.sel").forEach((el) => el.classList.remove("sel"));
+          btn.classList.add("sel");
+          if (window.matchMedia("(max-width: 600px)").matches) {
+            openWindow(piece.slug);
+          }
+        });
+        btn.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          openWindow(piece.slug);
+        });
+        btn.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openWindow(piece.slug);
+          }
+        });
+        desk.appendChild(btn);
+      });
+    }
+
+    function renderStartMenu() {
+      const left = $("sm-pinned");
+      const right = $("sm-places");
+      left.innerHTML = "";
+      right.innerHTML = "";
+
+      const pinned = state.pieces.filter((p) => p.pinned);
+      const rest = state.pieces.filter((p) => !p.pinned);
+
+      pinned.forEach((p) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "sm-item";
+        b.innerHTML = `${DeskIcons.svg(p.icon, 24)}<span><strong>${esc(p.name)}</strong><small>${esc(p.summary)}</small></span>`;
+        b.addEventListener("click", () => { closeStart(); openWindow(p.slug); });
+        left.appendChild(b);
+      });
+
+      rest.forEach((p) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "sm-item";
+        b.innerHTML = `${DeskIcons.svg(p.icon, 20)}<span>${esc(p.name)}</span>`;
+        b.addEventListener("click", () => { closeStart(); openWindow(p.slug); });
+        right.appendChild(b);
+      });
+    }
+
+    function renderTaskbar() {
+      const bar = $("tasks");
+      bar.innerHTML = "";
+      state.windows.forEach((w, slug) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("aria-label", w.piece.name);
+        b.className = "task-btn" + (state.frontSlug === slug && !w.minimized ? " active" : "");
+        b.innerHTML = `${DeskIcons.svg(w.piece.icon, 16)}<span class="t-name">${esc(w.piece.name)}</span>`;
+        b.addEventListener("click", () => {
+          if (w.minimized) {
+            w.minimized = false;
+            w.el.classList.remove("minimized");
+            focusWindow(slug);
+          } else if (state.frontSlug === slug) {
+            w.minimized = true;
+            w.el.classList.add("minimized");
+            state.frontSlug = null;
+            renderTaskbar();
+          } else {
+            focusWindow(slug);
+          }
+        });
+        bar.appendChild(b);
+      });
+    }
+
+    function focusWindow(slug) {
+      state.z += 1;
+      state.frontSlug = slug;
+      state.windows.forEach((w, key) => {
+        w.el.classList.toggle("front", key === slug);
+        if (key === slug) {
+          w.el.style.zIndex = String(state.z);
+        }
+      });
+      renderTaskbar();
+    }
+
+    function openWindow(slug, opts) {
+      const piece = state.pieces.find((p) => p.slug === slug);
+      if (!piece) return;
+      if (state.windows.has(slug)) {
+        const existing = state.windows.get(slug);
+        existing.minimized = false;
+        existing.el.classList.remove("minimized");
+        focusWindow(slug);
+        return;
+      }
+
+      $("desktop").querySelectorAll(".d-icon.sel").forEach((el) => el.classList.remove("sel"));
+      const idx = state.windows.size;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight - 36;
+      const w = Math.min(opts?.width || piece.width || 760, Math.max(320, vw - 40));
+      const h = Math.min(opts?.height || piece.height || 520, Math.max(260, vh - 36));
+      const left = (opts && opts.left != null) ? opts.left : Math.min(vw - w - 12, 110 + (idx % 5) * 34);
+      const top = (opts && opts.top != null) ? opts.top : Math.min(vh - h - 12, 28 + (idx % 5) * 28);
+
+      const el = document.createElement("article");
+      el.className = "win front";
+      el.dataset.slug = slug;
+      el.style.left = `${Math.max(8, left)}px`;
+      el.style.top = `${Math.max(8, top)}px`;
+      el.style.width = `${w}px`;
+      el.style.height = `${h}px`;
+
+      el.innerHTML = `
+        <header class="win-head">
+          ${DeskIcons.svg(piece.icon, 16)}
+          <span class="win-title">${esc(piece.name)}${state.demo ? " · Demo" : ""}</span>
+          <div class="win-ctrls">
+            <button type="button" class="w-min" title="Minimize" aria-label="Minimize">_</button>
+            <button type="button" class="w-max" title="Maximize" aria-label="Maximize">□</button>
+            <button type="button" class="w-close" title="Close" aria-label="Close">×</button>
+          </div>
+        </header>
+        <div class="win-frame-wrap">
+          <iframe src="${esc(piece.entry)}?look=${encodeURIComponent(state.prefs.look || "xp")}${state.demo ? "&amp;demo=1" : ""}" title="${esc(piece.name)}" allow="clipboard-read; clipboard-write"></iframe>
+        </div>
+        <div class="win-resize" aria-hidden="true"></div>
+      `;
+
+      const iframe = el.querySelector("iframe");
+      const winObj = { el, iframe, piece, minimized: false, maximized: false };
+      state.windows.set(slug, winObj);
+      $("windows").appendChild(el);
+      focusWindow(slug);
+
+      el.addEventListener("mousedown", () => focusWindow(slug));
+
+      el.querySelector(".w-min").addEventListener("click", (e) => {
+        e.stopPropagation();
+        winObj.minimized = true;
+        el.classList.add("minimized");
+        if (state.frontSlug === slug) state.frontSlug = null;
+        renderTaskbar();
+      });
+
+      el.querySelector(".w-max").addEventListener("click", (e) => {
+        e.stopPropagation();
+        winObj.maximized = !winObj.maximized;
+        el.classList.toggle("maximized", winObj.maximized);
+      });
+
+      el.querySelector(".w-close").addEventListener("click", (e) => {
+        e.stopPropagation();
+        el.remove();
+        state.windows.delete(slug);
+        if (state.frontSlug === slug) {
+          const last = Array.from(state.windows.keys()).pop() || null;
+          state.frontSlug = last;
+          if (last) focusWindow(last);
+        }
+        renderTaskbar();
+      });
+
+      // Drag with edge snapping
+      const head = el.querySelector(".win-head");
+      const guide = $("snap-guide");
+      head.addEventListener("dblclick", () => {
+        winObj.maximized = !winObj.maximized;
+        el.classList.toggle("maximized", winObj.maximized);
+      });
+
+      head.addEventListener("mousedown", (e) => {
+        if (e.target.closest("button") || winObj.maximized) return;
+        e.preventDefault();
+        focusWindow(slug);
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const origL = el.offsetLeft;
+        const origT = el.offsetTop;
+        let snapMode = null;
+        iframe.style.pointerEvents = "none";
+
+        function onMove(ev) {
+          const nx = Math.max(-el.offsetWidth + 80, Math.min(window.innerWidth - 80, origL + ev.clientX - startX));
+          const ny = Math.max(0, Math.min(window.innerHeight - 66, origT + ev.clientY - startY));
+          el.style.left = `${nx}px`;
+          el.style.top = `${ny}px`;
+
+          const usableH = window.innerHeight - 30;
+          if (ev.clientX <= 12) {
+            snapMode = "left";
+            Object.assign(guide.style, { display: "block", left: "0px", top: "0px", width: "50vw", height: `${usableH}px` });
+          } else if (ev.clientX >= window.innerWidth - 12) {
+            snapMode = "right";
+            Object.assign(guide.style, { display: "block", left: "50vw", top: "0px", width: "50vw", height: `${usableH}px` });
+          } else if (ev.clientY <= 10) {
+            snapMode = "max";
+            Object.assign(guide.style, { display: "block", left: "0px", top: "0px", width: "100vw", height: `${usableH}px` });
+          } else {
+            snapMode = null;
+            guide.style.display = "none";
+          }
+        }
+
+        function onUp() {
+          iframe.style.pointerEvents = "";
+          guide.style.display = "none";
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          const usableH = window.innerHeight - 30;
+          if (snapMode === "left") {
+            Object.assign(el.style, { left: "0px", top: "0px", width: "50%", height: `${usableH}px` });
+          } else if (snapMode === "right") {
+            Object.assign(el.style, { left: "50%", top: "0px", width: "50%", height: `${usableH}px` });
+          } else if (snapMode === "max") {
+            winObj.maximized = true;
+            el.classList.add("maximized");
+          }
+        }
+
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      // Resize handle
+      const handle = el.querySelector(".win-resize");
+      handle.addEventListener("mousedown", (e) => {
+        if (winObj.maximized) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const origW = el.offsetWidth;
+        const origH = el.offsetHeight;
+        iframe.style.pointerEvents = "none";
+
+        function onMove(ev) {
+          el.style.width = `${Math.max(300, origW + ev.clientX - startX)}px`;
+          el.style.height = `${Math.max(200, origH + ev.clientY - startY)}px`;
+        }
+        function onUp() {
+          iframe.style.pointerEvents = "";
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+        }
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+    }
+
+    function tileWindows() {
+      const open = Array.from(state.windows.values()).filter((w) => !w.minimized);
+      if (!open.length) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight - 30;
+      const colW = Math.floor(vw / open.length);
+      open.forEach((w, i) => {
+        w.maximized = false;
+        w.el.classList.remove("maximized");
+        Object.assign(w.el.style, {
+          left: `${i * colW}px`,
+          top: "0px",
+          width: `${colW}px`,
+          height: `${vh}px`,
+        });
+      });
+    }
+
+    function cascadeWindows() {
+      const open = Array.from(state.windows.values()).filter((w) => !w.minimized);
+      open.forEach((w, i) => {
+        w.maximized = false;
+        w.el.classList.remove("maximized");
+        Object.assign(w.el.style, {
+          left: `${90 + i * 32}px`,
+          top: `${24 + i * 28}px`,
+          width: `${Math.min(w.piece.width || 760, window.innerWidth - 140)}px`,
+          height: `${Math.min(w.piece.height || 520, window.innerHeight - 90)}px`,
+        });
+        focusWindow(w.piece.slug);
+      });
+    }
+
+    function closeStart() {
+      $("start-menu").classList.remove("open");
+      $("start-btn").setAttribute("aria-expanded", "false");
+    }
+
+    function closeCtx() {
+      $("ctx-menu").classList.remove("open");
+    }
+
+    function openSpotlight() {
+      $("spotlight").classList.add("open");
+      const inp = $("spot-input");
+      inp.value = "";
+      renderSpotlight("");
+      setTimeout(() => inp.focus(), 10);
+    }
+
+    function closeSpotlight() {
+      $("spotlight").classList.remove("open");
+    }
+
+    function renderSpotlight(query) {
+      const q = (query || "").trim().toLowerCase();
+      const box = $("spot-results");
+      box.innerHTML = "";
+      const list = state.pieces.filter((p) => !q || p.name.toLowerCase().includes(q) || p.summary.toLowerCase().includes(q));
+      list.forEach((p, idx) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "spot-row" + (idx === 0 ? " sel" : "");
+        b.innerHTML = `${DeskIcons.svg(p.icon, 22)}<span><strong>${esc(p.name)}</strong><br><small style="opacity:.8">${esc(p.summary)}</small></span>`;
+        b.addEventListener("click", () => { closeSpotlight(); openWindow(p.slug); });
+        box.appendChild(b);
+      });
+    }
+
+    async function bootstrap(initial) {
+      const res = await fetch("/api/bootstrap");
+      const data = await res.json();
+      const prevKey = state.pieces.map((p) => p.slug).join(",");
+      state.pieces = data.pieces || [];
+      const nextKey = state.pieces.map((p) => p.slug).join(",");
+      state.demo = data.demo;
+      state.inboxOpen = data.inbox_open || 0;
+      state.t3Connected = !!(data.t3 && data.t3.connected);
+      applyPrefs(data.prefs);
+      if (initial || prevKey !== nextKey) {
+        renderDesktop();
+        renderStartMenu();
+      }
+      updateTray();
+
+      if (initial && state.prefs.show_welcome !== false && state.windows.size === 0) {
+        if (state.demo) {
+          document.title = "Owner's Desk · Demo";
+          const wide = window.innerWidth >= 1100;
+          const left = 105;
+          const width = Math.min(735, Math.floor((window.innerWidth - left) * 0.59));
+          if (wide) {
+            openWindow("notes", { left: left + width + 14, top: 72,
+              width: window.innerWidth - left - width - 32, height: 560 });
+          }
+          openWindow("inbox", wide ? { left, top: 32, width, height: 490 } : undefined);
+        } else {
+          openWindow("welcome", { left: 112, top: 28 });
+        }
+      }
+    }
+
+    // Wire shell interactions
+    $("start-mark").innerHTML = DeskIcons.svg("mark", 18);
+    $("sm-avatar").innerHTML = DeskIcons.svg("bliss", 28);
+    $("tray-inbox-icon").innerHTML = DeskIcons.svg("inbox", 16);
+
+    $("start-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeCtx();
+      const open = !$("start-menu").classList.contains("open");
+      $("start-menu").classList.toggle("open", open);
+      $("start-btn").setAttribute("aria-expanded", String(open));
+    });
+
+    $("sm-find").addEventListener("click", () => { closeStart(); openSpotlight(); });
+    $("sm-switch-look").addEventListener("click", () => { closeStart(); openWindow("control-panel"); });
+    $("sm-close-all").addEventListener("click", () => {
+      closeStart();
+      state.windows.forEach((w) => w.el.remove());
+      state.windows.clear();
+      state.frontSlug = null;
+      renderTaskbar();
+    });
+
+    $("tray-inbox").addEventListener("click", () => openWindow("inbox"));
+    $("tray-t3").addEventListener("click", () => openWindow("t3-code"));
+    $("tray-search").addEventListener("click", () => openSpotlight());
+
+    $("desktop").addEventListener("click", () => {
+      $("desktop").querySelectorAll(".d-icon.sel").forEach((el) => el.classList.remove("sel"));
+      closeStart();
+      closeCtx();
+    });
+
+    $("desktop").addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      closeStart();
+      const menu = $("ctx-menu");
+      menu.style.left = `${Math.min(e.clientX, window.innerWidth - 200)}px`;
+      menu.style.top = `${Math.min(e.clientY, window.innerHeight - 230)}px`;
+      menu.classList.add("open");
+    });
+
+    $("ctx-menu").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-ctx]");
+      if (!btn) return;
+      const act = btn.dataset.ctx;
+      closeCtx();
+      if (act === "tile") tileWindows();
+      else if (act === "cascade") cascadeWindows();
+      else if (act === "refresh") bootstrap(false);
+      else openWindow(act);
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#start-menu") && !e.target.closest("#start-btn")) closeStart();
+      if (!e.target.closest("#ctx-menu")) closeCtx();
+    });
+
+    $("spotlight").addEventListener("click", (e) => {
+      if (e.target === $("spotlight")) closeSpotlight();
+    });
+
+    $("spot-input").addEventListener("input", (e) => renderSpotlight(e.target.value));
+    $("spot-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const first = $("spot-results").querySelector(".spot-row");
+        if (first) first.click();
+      } else if (e.key === "Escape") {
+        closeSpotlight();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openSpotlight();
+      } else if (e.key === "Escape") {
+        closeStart();
+        closeCtx();
+        closeSpotlight();
+      }
+    });
+
+    // Listen for messages from Piece iframes
+    window.addEventListener("message", (ev) => {
+      if (ev.origin !== location.origin || !ev.data || typeof ev.data !== "object") return;
+      if (![...state.windows.values()].some(w => w.iframe.contentWindow === ev.source)) return;
+      if (ev.data.desk === "open-piece" && ev.data.slug) openWindow(ev.data.slug);
+      if (ev.data.desk === "set-look" && ev.data.look) applyPrefs({ look: ev.data.look });
+      if (ev.data.desk === "prefs" && ev.data.prefs) applyPrefs(ev.data.prefs);
+      if (ev.data.desk === "refresh") bootstrap(false);
+    });
+
+    updateClock();
+    setInterval(updateClock, 15000);
+    setInterval(() => {
+      if (!document.hidden) bootstrap(false).catch(() => {});
+    }, 20000);
+    bootstrap(true);
+  })();
+  </script>
+</body>
+</html>

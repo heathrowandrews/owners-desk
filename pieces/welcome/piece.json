@@ -1,0 +1,12 @@
+{
+  "slug": "welcome",
+  "name": "Welcome & Tribute",
+  "icon": "bliss",
+  "summary": "Open your inbox, notes, and local tools.",
+  "category": "Workspace",
+  "desktop": true,
+  "pinned": true,
+  "order": 10,
+  "width": 660,
+  "height": 525
+}

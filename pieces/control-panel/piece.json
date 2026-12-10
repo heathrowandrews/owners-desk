@@ -1,0 +1,12 @@
+{
+  "slug": "control-panel",
+  "name": "Display & Look",
+  "icon": "control",
+  "summary": "Pick your Look (Windows XP, Quiet, Paper, Slate, Win95, Mac).",
+  "category": "System",
+  "desktop": true,
+  "pinned": false,
+  "order": 60,
+  "width": 660,
+  "height": 500
+}

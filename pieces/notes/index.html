@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en" data-look="xp">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes</title>
+  <link rel="stylesheet" href="/station/kit.css">
+  <style>
+    .editor-wrap { display: flex; flex-direction: column; height: 100%; gap: 8px; }
+    #note-body { flex: 1 1 auto; resize: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .note-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="menubar" id="menus"></div>
+    <main class="app-body flush">
+      <div class="split">
+        <aside class="sidebar" id="note-list"></aside>
+        <section class="main-pane">
+          <div class="editor-wrap">
+            <input id="note-title" class="field" placeholder="Note title">
+            <textarea id="note-body" class="field" placeholder="Write a calm note…"></textarea>
+            <div class="note-actions">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn primary" id="btn-save">Save Note</button>
+                <button type="button" class="btn" id="btn-new">New Note</button>
+              </div>
+              <button type="button" class="btn" id="btn-delete">Delete</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="statusbar">
+      <span class="sb-group"><span id="sb-status">Ready</span></span>
+      <span class="sb-group"><span id="sb-count">0 notes</span></span>
+    </footer>
+  </div>
+
+  <script src="/station/kit.js"></script>
+  <script>
+    let notes = [];
+    let currentId = null;
+    let saveTimer = null;
+
+    function previewText(raw) {
+      return String(raw || "").replace(/^#[^\n]*\n*/m, "").replace(/^#+\s*/gm, "").replace(/\s+/g, " ").trim().slice(0, 46);
+    }
+
+    function renderList() {
+      const box = document.getElementById("note-list");
+      document.getElementById("sb-count").textContent = `${notes.length} notes`;
+      box.innerHTML = "";
+      notes.forEach((n) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "row-item" + (n.id === currentId ? " sel" : "");
+        b.innerHTML = `<strong>${DeskKit.esc(n.title)}</strong><span class="muted">${DeskKit.esc(previewText(n.body))}</span>`;
+        b.addEventListener("click", () => selectNote(n.id));
+        box.appendChild(b);
+      });
+    }
+
+    function selectNote(id) {
+      currentId = id;
+      const note = notes.find((n) => n.id === id);
+      document.getElementById("note-title").value = note ? note.title : "";
+      document.getElementById("note-body").value = note ? note.body : "";
+      renderList();
+    }
+
+    async function saveCurrent() {
+      clearTimeout(saveTimer);
+      const title = document.getElementById("note-title").value.trim() || "Untitled note";
+      const body = document.getElementById("note-body").value;
+      const saved = await DeskKit.api("/api/notes", {
+        method: "POST",
+        body: JSON.stringify({ id: currentId, title, body }),
+      });
+      currentId = saved.id;
+      document.getElementById("sb-status").textContent = "Saved locally";
+      await load();
+    }
+
+    function queueAutoSave() {
+      document.getElementById("sb-status").textContent = "Editing…";
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        if (currentId) saveCurrent().catch(() => {});
+      }, 900);
+    }
+
+    function newNote() {
+      clearTimeout(saveTimer);
+      currentId = null;
+      document.getElementById("note-title").value = "";
+      document.getElementById("note-body").value = "";
+      document.getElementById("note-title").focus();
+      document.getElementById("sb-status").textContent = "New note";
+      renderList();
+    }
+
+    async function deleteCurrent() {
+      clearTimeout(saveTimer);
+      if (!currentId) return;
+      await DeskKit.api(`/api/notes/${encodeURIComponent(currentId)}`, { method: "DELETE" });
+      currentId = null;
+      document.getElementById("sb-status").textContent = "Note deleted";
+      await load();
+    }
+
+    async function load() {
+      const data = await DeskKit.api("/api/notes");
+      notes = data.notes || [];
+      if (!currentId && notes.length) currentId = notes[0].id;
+      selectNote(currentId);
+    }
+
+    DeskKit.buildMenus(document.getElementById("menus"), [
+      {
+        label: "File",
+        items: [
+          { label: "New Note", kbd: "Ctrl+N", run: newNote },
+          { label: "Save", kbd: "Ctrl+S", run: saveCurrent },
+          "---",
+          { label: "Delete Note", run: deleteCurrent },
+        ],
+      },
+      {
+        label: "Help",
+        items: [
+          {
+            label: "About Notes",
+            run: () => DeskKit.showModal("Notes", "<p>Notes save locally in your ~/.owners-desk/ folder as plain JSON.</p>"),
+          },
+        ],
+      },
+    ]);
+
+    document.getElementById("btn-save").addEventListener("click", saveCurrent);
+    document.getElementById("btn-new").addEventListener("click", newNote);
+    document.getElementById("btn-delete").addEventListener("click", deleteCurrent);
+    document.getElementById("note-title").addEventListener("input", queueAutoSave);
+    document.getElementById("note-body").addEventListener("input", queueAutoSave);
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveCurrent();
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>

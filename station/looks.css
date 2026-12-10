@@ -1,0 +1,244 @@
+/* Multi-Look Skin Engine for Owner's Desk.
+ * Default Look: Windows XP (Luna blue taskbar, green Start button, pure-CSS rolling green hill, 11px Tahoma).
+ * The green hill uses original CSS.
+ */
+
+/* ===== WINDOWS XP (DEFAULT) ===== */
+html[data-look="xp"] {
+  --taskbar-h: 30px;
+  --bg: #3a6ea5;
+  --card: #ece9d8;
+  --field: #ffffff;
+  --dock-bg: #245ddb;
+  --line: #aca899;
+  --ink: #000000;
+  --soft: #4c4a43;
+  --pick: #316ac5;
+  --good: #3c9a2a;
+  --warn: #c64600;
+  --shadow: 2px 4px 14px rgba(0, 0, 0, 0.48);
+  --luna: linear-gradient(90deg, rgba(255, 255, 255, 0.1), transparent 35%),
+    linear-gradient(#0a5ee8, #8cc2ff 1px, #57a6ff 3px, #2f8cff 5px, #0f73fb 8px, #0262ee 11px, #0056e3 15px, #0053e1 19px, #0058e9 23px, #0063f6 26px, #005be9 28px, #0040b0 30px);
+  --luna-dim: linear-gradient(90deg, rgba(255, 255, 255, 0.12), transparent 35%),
+    linear-gradient(#9fb6ee, #dce7fc 1px, #c3d4f8 3px, #adc3f4 6px, #9ab4ef 10px, #8eabec 15px, #8ba8ec 21px, #94afef 26px, #87a2e6 30px);
+  --tray-bg: linear-gradient(#0c59b9 1%, #139ee9 6%, #18b5f2 10%, #139beb 14%, #1290e8 19%, #0d8dea 63%, #0d9ff1 81%, #0f9eed 88%, #119be9 91%, #1392e2 94%, #137ed7 97%, #095bc9);
+}
+
+html[data-look="xp"] body {
+  font: 11px/1.35 Tahoma, Verdana, Geneva, sans-serif;
+  background:
+    radial-gradient(160px 24px at 68% 22%, rgba(255, 255, 255, 0.78), transparent),
+    radial-gradient(95px 15px at 73% 20%, rgba(255, 255, 255, 0.65), transparent),
+    radial-gradient(120px 18px at 22% 14%, rgba(255, 255, 255, 0.65), transparent),
+    radial-gradient(200px 22px at 84% 43%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(85px 12px at 42% 35%, rgba(255, 255, 255, 0.48), transparent),
+    radial-gradient(ellipse 78% 52% at 24% 106%, #2f7d16, #4f9d25 62%, #78bd3c 94%, #93cf55 98.5%, transparent 99.2%),
+    radial-gradient(ellipse 68% 41% at 92% 104%, #3d8a1e, #64ae33 78%, #8cc951 98%, transparent 99%),
+    linear-gradient(#1f55d6, #2f6fe0 22%, #6aa3ee 50%, #a9cbf3 62%, #cfe2f7);
+}
+
+html[data-look="xp"] .d-icon {
+  border-radius: 0;
+  color: #ffffff;
+}
+
+html[data-look="xp"] .d-icon .d-label {
+  color: #ffffff;
+  text-shadow: 1px 1px 1px #000000, 1px 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+html[data-look="xp"] .d-icon.sel {
+  background: transparent;
+  border-color: transparent;
+}
+
+html[data-look="xp"] .d-icon.sel .d-label {
+  background: #316ac5;
+  color: #ffffff;
+  text-shadow: none;
+  outline: 1px dotted rgba(255, 255, 255, 0.9);
+}
+
+html[data-look="xp"] .win {
+  border: 3px solid #0055ea;
+  border-radius: 8px 8px 0 0;
+  background: #ece9d8;
+}
+
+html[data-look="xp"] .win:not(.front) {
+  border-color: #7b96de;
+}
+
+html[data-look="xp"] .win-head {
+  height: 28px;
+  border-bottom: 0;
+  color: #ffffff;
+  text-shadow: 1px 1px 1px #0a1f5c;
+  background: var(--luna);
+}
+
+html[data-look="xp"] .win:not(.front) .win-head {
+  background: var(--luna-dim);
+  color: #eef3ff;
+  text-shadow: none;
+}
+
+html[data-look="xp"] .win-ctrls button {
+  width: 21px;
+  height: 21px;
+  border: 1px solid #ffffff;
+  border-radius: 3px;
+  color: #ffffff;
+  font-weight: 700;
+  background: linear-gradient(#6da7f8, #2d70e6 55%, #1953c7);
+  box-shadow: inset -1px -1px 1px rgba(0, 20, 80, 0.45);
+}
+
+html[data-look="xp"] .win-ctrls button:hover {
+  filter: brightness(1.12);
+}
+
+html[data-look="xp"] .win-ctrls button.w-close {
+  background: linear-gradient(#f28b74, #dc4326 55%, #b52710);
+}
+
+html[data-look="xp"] #dock {
+  height: 30px;
+  padding: 0;
+  gap: 0;
+  border-top: 0;
+  color: #ffffff;
+  background: linear-gradient(
+    #1f2f86, #3165c4 3%, #3682e5 6%, #4490e6 10%, #3883e5 12%,
+    #2b71e0 15%, #2663da 18%, #235bd6 20%, #2258d5 23%, #2157d6 38%,
+    #245ddb 54%, #2562df 86%, #245fdc 89%, #2158d4 92%, #1d4ec0 95%, #1941a5 98%
+  );
+}
+
+html[data-look="xp"] #start-btn {
+  height: 30px;
+  margin-right: 10px;
+  padding: 0 22px 2px 10px;
+  border: 0;
+  border-radius: 0 10px 10px 0 / 0 16px 16px 0;
+  color: #ffffff;
+  font: italic 700 17px/1 "Franklin Gothic Medium", "Trebuchet MS", Tahoma, sans-serif;
+  text-transform: lowercase;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.7);
+  background:
+    radial-gradient(ellipse 70% 45% at 35% 8%, rgba(255, 255, 255, 0.4), transparent),
+    linear-gradient(#57b44f, #3e9e35 40%, #368f2c 70%, #2d7c23);
+  box-shadow: inset -2px -2px 3px rgba(0, 40, 0, 0.4), inset 1px 2px 2px rgba(255, 255, 255, 0.35), 2px 0 3px rgba(0, 0, 0, 0.4);
+}
+
+html[data-look="xp"] #start-btn:hover { filter: brightness(1.08); }
+
+html[data-look="xp"] .task-btn {
+  height: 24px;
+  border: 0;
+  border-radius: 3px;
+  color: #ffffff;
+  font-size: 11px;
+  background: linear-gradient(#69a6f9, #4790f5 10%, #3c88f3 80%, #2f76e6);
+  box-shadow: inset -1px -1px rgba(0, 0, 40, 0.35), inset 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+html[data-look="xp"] .task-btn.active {
+  background: linear-gradient(#1a46a8, #1e52b7 20%, #2059c0);
+  box-shadow: inset 1px 1px 2px rgba(0, 0, 30, 0.7), inset -1px -1px rgba(255, 255, 255, 0.12);
+}
+
+html[data-look="xp"] #tray {
+  height: 30px;
+  padding: 0 10px 0 8px;
+  border-left: 1px solid #1042af;
+  background: var(--tray-bg);
+  box-shadow: inset 1px 0 #18bbff;
+  color: #ffffff;
+}
+
+html[data-look="xp"] #start-menu {
+  left: 0;
+  bottom: 30px;
+  border: 2px solid #0e4dc4;
+  border-radius: 8px 8px 0 0;
+  background: #3c7fe4;
+}
+
+html[data-look="xp"] .sm-head {
+  background: linear-gradient(#1868ce, #0e60cb 15%, #1b6cd3 50%, #3482e3 82%, #4791eb);
+  box-shadow: inset 0 -2px #f39b28;
+  text-shadow: 1px 1px 1px #0a246a;
+}
+
+html[data-look="xp"] .sm-left { background: #ffffff; }
+html[data-look="xp"] .sm-right { background: #d3e5fa; border-left: 1px solid #95bdee; }
+html[data-look="xp"] .sm-foot {
+  background: linear-gradient(#428ee9, #1f67d2 45%, #1453ba);
+  border-top: 1px solid #184ba6;
+}
+
+/* ===== CALM UTILITARIAN SKINS ===== */
+html[data-look="quiet"] {
+  --bg: #f4f2ec; --card: #ffffff; --field: #ffffff; --dock-bg: #ebe7de;
+  --line: #d8d3ca; --ink: #1d1d1f; --soft: #66635e; --pick: #2a63d4;
+}
+
+html[data-look="paper"] {
+  --bg: #eeebe4; --card: #faf8f4; --field: #ffffff; --dock-bg: #f2efe9;
+  --line: #c8c2b6; --ink: #1c1b19; --soft: #595650; --pick: #2457b5;
+}
+
+html[data-look="studio"] {
+  --bg: #e4e7ec; --card: #f9fafb; --field: #ffffff; --dock-bg: #eef0f4;
+  --line: #c4cbd6; --ink: #16191f; --soft: #505866; --pick: #1d58c8;
+}
+
+html[data-look="slate"], html[data-look="dark"] {
+  --bg: #15181d; --card: #1e222a; --field: #14171d; --dock-bg: #191d24;
+  --line: #343c4b; --ink: #e8ecf2; --soft: #97a1b2; --pick: #3b82f6;
+}
+
+/* ===== WINDOWS 95 ===== */
+html[data-look="95"] {
+  --taskbar-h: 32px;
+  --bg: #008080; --card: #c0c0c0; --field: #ffffff; --dock-bg: #c0c0c0;
+  --line: #808080; --ink: #000000; --soft: #404040; --pick: #000080;
+  --shadow: none;
+}
+
+html[data-look="95"] body {
+  background: #008080;
+  font: 12px/1.4 Tahoma, "MS Sans Serif", Geneva, sans-serif;
+}
+
+html[data-look="95"] .d-icon .d-label { color: #ffffff; }
+html[data-look="95"] .win, html[data-look="95"] #dock, html[data-look="95"] #start-btn, html[data-look="95"] .task-btn {
+  border-radius: 0;
+  border: 0;
+  box-shadow: inset -1px -1px #000, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+}
+html[data-look="95"] .win.front .win-head {
+  background: linear-gradient(90deg, #000080, #1084d0);
+  color: #ffffff;
+}
+
+/* ===== CLASSIC MAC & AQUA ===== */
+html[data-look="mac"] {
+  --bg: #9aa7c2; --card: #dddddd; --field: #ffffff; --dock-bg: #dddddd;
+  --line: #888888; --ink: #000000; --soft: #444444; --pick: #3c3ca0;
+}
+
+html[data-look="aqua"] {
+  --bg: #6fa1d8; --card: #ececec; --field: #ffffff; --dock-bg: rgba(238, 238, 238, 0.92);
+  --line: #b5b5b5; --ink: #111111; --soft: #555555; --pick: #2f86e8;
+}
+
+html[data-look="aqua"] body {
+  background: linear-gradient(180deg, #3c7ac9, #77b1ea 55%, #b4d5f5);
+}
+
+html[data-look="aqua"] .d-icon .d-label {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}

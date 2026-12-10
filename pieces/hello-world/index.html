@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-look="xp">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hello Piece</title>
+  <link rel="stylesheet" href="/station/kit.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div class="menubar" id="menus"></div>
+    <main class="app-body">
+      <div class="panel">
+        <h2>Build your own Owner's Desk piece</h2>
+        <p>Every program on this desktop is one small folder inside <code>pieces/</code>. Copy <code>pieces/hello-world/</code>, rename the folder, and reload the desk.</p>
+        <table class="facts">
+          <tr><td>Manifest</td><td><code>piece.json</code> sets name, icon, and window size.</td></tr>
+          <tr><td>UI Kit</td><td><code>kit.css</code> + <code>kit.js</code> apply every Look automatically.</td></tr>
+          <tr><td>Backend</td><td>Optional <code>api.py</code> exposes <code>POST /api/pieces/&lt;slug&gt;/&lt;action&gt;</code>.</td></tr>
+        </table>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="btn-ping">Send Sample Card to Inbox</button>
+          <button type="button" class="btn" id="btn-inbox">Open Agent Inbox</button>
+        </div>
+      </div>
+    </main>
+    <footer class="statusbar">
+      <span class="sb-group"><span id="sb-msg">Starter template ready</span></span>
+      <span class="sb-group"><span>pieces/hello-world/</span></span>
+    </footer>
+  </div>
+
+  <script src="/station/kit.js"></script>
+  <script>
+    DeskKit.buildMenus(document.getElementById("menus"), [
+      { label: "File", items: [{ label: "Open Agent Inbox", run: () => DeskKit.openPiece("inbox") }] },
+    ]);
+
+    document.getElementById("btn-ping").addEventListener("click", async () => {
+      await DeskKit.api("/api/inbox", {
+        method: "POST",
+        body: JSON.stringify({
+          title: "Hello from your custom Piece",
+          summary: "Your piece posted this card through POST /api/inbox.",
+          source: "Hello Piece",
+          kind: "review",
+        }),
+      });
+      document.getElementById("sb-msg").textContent = "Sent card to Agent Inbox";
+      DeskKit.refreshDesktop();
+    });
+
+    document.getElementById("btn-inbox").addEventListener("click", () => DeskKit.openPiece("inbox"));
+  </script>
+</body>
+</html>

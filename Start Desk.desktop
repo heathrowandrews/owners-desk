@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Start Owner's Desk
+Comment=Open your local desk in a browser
+Exec=python3 -c "import os,sys,urllib.parse; p=sys.argv[1]; p=urllib.parse.unquote(urllib.parse.urlsplit(p).path) if p.startswith('file:') else p; os.execl('/bin/sh','sh',os.path.join(os.path.dirname(p),'start.sh'))" %k
+Terminal=true
+Categories=Office;

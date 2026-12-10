@@ -1,0 +1,12 @@
+{
+  "slug": "system-health",
+  "name": "System Health",
+  "icon": "health",
+  "summary": "Live status for your local desk, pieces, and T3 Code bridge.",
+  "category": "System",
+  "desktop": false,
+  "pinned": false,
+  "order": 70,
+  "width": 640,
+  "height": 450
+}

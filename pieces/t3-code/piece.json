@@ -1,0 +1,12 @@
+{
+  "slug": "t3-code",
+  "name": "T3 Code",
+  "icon": "terminal",
+  "summary": "Embedded T3 Code workspace for AI coding agents.",
+  "category": "Agents",
+  "desktop": true,
+  "pinned": true,
+  "order": 20,
+  "width": 980,
+  "height": 640
+}

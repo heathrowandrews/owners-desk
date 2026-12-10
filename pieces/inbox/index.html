@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en" data-look="xp">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Inbox</title>
+  <link rel="stylesheet" href="/station/kit.css">
+  <style>
+    .inbox-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 500px) {
+      #list-pane { max-height: min(200px, 30vh); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="menubar" id="menus"></div>
+    <main class="app-body flush">
+      <div class="split">
+        <aside class="sidebar" id="list-pane" aria-label="Inbox items"></aside>
+        <section class="main-pane" id="detail-pane"></section>
+      </div>
+    </main>
+    <footer class="statusbar">
+      <span class="sb-group"><span id="sb-counts">0 open</span></span>
+      <span class="sb-group"><span id="sb-source">API: POST /api/inbox</span></span>
+    </footer>
+  </div>
+
+  <script src="/station/kit.js"></script>
+  <script>
+    const demo = new URLSearchParams(location.search).get("demo") === "1";
+    if (demo) document.getElementById("sb-source").textContent = "Temporary demo";
+    let items = [];
+    let selectedId = null;
+    let filterMode = "all";
+
+    function visibleItems() {
+      if (filterMode === "open") return items.filter((i) => i.status === "open");
+      if (filterMode === "done") return items.filter((i) => i.status !== "open");
+      return items;
+    }
+
+    function toneFor(status) {
+      if (status === "open") return "pick";
+      if (status === "approved" || status === "done" || status === "answered") return "good";
+      return "";
+    }
+
+    function renderList() {
+      const pane = document.getElementById("list-pane");
+      const list = visibleItems();
+      if (!list.length) {
+        pane.innerHTML = `<p class="muted" style="padding:8px">No items in this view.</p>`;
+        return;
+      }
+      if (!selectedId || !list.some((i) => i.id === selectedId)) {
+        selectedId = list[0].id;
+      }
+      pane.innerHTML = "";
+      list.forEach((item) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "row-item" + (item.id === selectedId ? " sel" : "");
+        b.innerHTML = `
+          <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
+            <strong>${DeskKit.esc(item.title)}</strong>
+            <span class="pill ${toneFor(item.status)}">${DeskKit.esc(item.status)}</span>
+          </div>
+          <span class="muted">${DeskKit.esc(item.source)} · ${DeskKit.esc(item.kind)}</span>`;
+        b.addEventListener("click", () => {
+          selectedId = item.id;
+          renderList();
+          renderDetail();
+        });
+        pane.appendChild(b);
+      });
+    }
+
+    function renderDetail() {
+      const pane = document.getElementById("detail-pane");
+      const openCount = items.filter((i) => i.status === "open").length;
+      const doneCount = items.length - openCount;
+      document.getElementById("sb-counts").textContent = `${openCount} open · ${doneCount} completed`;
+
+      const item = items.find((i) => i.id === selectedId);
+      if (!item) {
+        pane.innerHTML = `<div class="panel"><h2>All clear</h2><p>Your agents have no open asks. Select File → New Test Ask to try the workflow.</p></div>`;
+        return;
+      }
+
+      const stepsHtml = (item.steps || []).map((s, idx) => {
+        const arrow = idx > 0 ? `<span class="flow-arrow">→</span>` : "";
+        return `${arrow}<span class="flow-step ${DeskKit.esc(s.state || "")}">${DeskKit.esc(s.label)}</span>`;
+      }).join("");
+
+      const factsHtml = (item.facts || []).map((f) =>
+        `<tr><td>${DeskKit.esc(f.label)}</td><td>${DeskKit.esc(f.value)}</td></tr>`
+      ).join("");
+
+      pane.innerHTML = `
+        <div class="tiles inbox-tiles">
+          <div class="tile-card">
+            <div class="t-label">Open asks</div>
+            <div class="t-val">${openCount}</div>
+            <div class="t-sub">Waiting for you</div>
+          </div>
+          <div class="tile-card">
+            <div class="t-label">Completed</div>
+            <div class="t-val">${doneCount}</div>
+            <div class="t-sub">Approved or done</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px">
+            <div>
+              <h2 style="margin:0">${DeskKit.esc(item.title)}</h2>
+              <div class="muted" style="margin-top:2px">From ${DeskKit.esc(item.source)} · ${DeskKit.esc(item.kind)}</div>
+            </div>
+            <span class="pill ${toneFor(item.status)}">${DeskKit.esc(item.status)}</span>
+          </div>
+          ${stepsHtml ? `<div class="flow">${stepsHtml}</div>` : ""}
+          <p>${DeskKit.esc(item.summary)}</p>
+          ${factsHtml ? `<table class="facts">${factsHtml}</table>` : ""}
+          ${item.reply ? `<p><strong>Your reply:</strong> ${DeskKit.esc(item.reply)}</p>` : ""}
+
+          <div class="btn-row">
+            ${item.status === "open" ? `
+              <button type="button" class="btn primary" id="act-approve">Approve</button>
+              <button type="button" class="btn" id="act-done">Mark Done</button>
+            ` : `
+              <button type="button" class="btn" id="act-reopen">Reopen</button>
+            `}
+            <button type="button" class="btn" id="act-reply">Reply…</button>
+          </div>
+        </div>
+
+        ${demo ? '<button type="button" class="btn" id="open-notes">Open Notes</button>' : `<details class="fold">
+          <summary>Send an ask from any agent or script</summary>
+          <pre class="code">curl -X POST ${DeskKit.esc(location.origin)}/api/inbox \\
+  -H "Content-Type: application/json" \\
+  -d '{"title":"Ready to ship","summary":"All 12 tests passed.","source":"T3 Code"}'</pre>
+        </details>`}
+      `;
+
+      const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
+      bind("open-notes", () => DeskKit.openPiece("notes"));
+      bind("act-approve", () => doAction(item.id, "approve"));
+      bind("act-done", () => doAction(item.id, "done"));
+      bind("act-reopen", () => doAction(item.id, "reopen"));
+      bind("act-reply", () => {
+        DeskKit.showModal(
+          "Reply to Agent",
+          `<textarea id="reply-txt" class="field" rows="3" placeholder="Write a short clear note…">${DeskKit.esc(item.reply || "")}</textarea>`,
+          [
+            { label: "Cancel" },
+            {
+              label: "Save Reply",
+              primary: true,
+              run: (modal) => doAction(item.id, "reply", modal.querySelector("#reply-txt").value.trim()),
+            },
+          ]
+        );
+      });
+    }
+
+    async function doAction(id, action, reply) {
+      await DeskKit.api(`/api/inbox/${encodeURIComponent(id)}/${action}`, {
+        method: "POST",
+        body: JSON.stringify({ reply: reply || "" }),
+      });
+      await load();
+      DeskKit.refreshDesktop();
+    }
+
+    function openNewAsk() {
+      DeskKit.showModal(
+        "New Agent Ask",
+        `<label class="muted">Title</label>
+         <input id="na-title" class="field" style="margin:4px 0 8px" placeholder="Publish v1.0 release?">
+         <label class="muted">Summary</label>
+         <textarea id="na-sum" class="field" rows="3" style="margin-top:4px" placeholder="All tests passed. Ready for your yes."></textarea>`,
+        [
+          { label: "Cancel" },
+          {
+            label: "Add to Inbox",
+            primary: true,
+            run: async (modal) => {
+              const title = modal.querySelector("#na-title").value.trim();
+              const summary = modal.querySelector("#na-sum").value.trim();
+              if (!title) return false;
+              const created = await DeskKit.api("/api/inbox", {
+                method: "POST",
+                body: JSON.stringify({ title, summary, source: "You", kind: "ask" }),
+              });
+              selectedId = created.id;
+              await load();
+              DeskKit.refreshDesktop();
+            },
+          },
+        ]
+      );
+    }
+
+    async function load() {
+      const data = await DeskKit.api("/api/inbox");
+      items = data.items || [];
+      renderList();
+      renderDetail();
+    }
+
+    DeskKit.buildMenus(document.getElementById("menus"), [
+      {
+        label: "File",
+        items: [
+          { label: "New Test Ask…", run: openNewAsk },
+          { label: "Refresh", run: load },
+        ],
+      },
+      {
+        label: "View",
+        items: [
+          { label: "All Items", run: () => { filterMode = "all"; renderList(); renderDetail(); } },
+          { label: "Open Only", run: () => { filterMode = "open"; renderList(); renderDetail(); } },
+          { label: "Completed", run: () => { filterMode = "done"; renderList(); renderDetail(); } },
+        ],
+      },
+      {
+        label: "Help",
+        items: [
+          {
+            label: "About Agent Inbox",
+            run: () => DeskKit.showModal(
+              "Agent Inbox",
+              "<p>Agents post asks and finished work to POST /api/inbox. Your taskbar shows the live open count.</p>"
+            ),
+          },
+        ],
+      },
+    ]);
+
+    load();
+  </script>
+</body>
+</html>

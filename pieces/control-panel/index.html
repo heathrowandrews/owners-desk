@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en" data-look="xp">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Display &amp; Look</title>
+  <link rel="stylesheet" href="/station/kit.css">
+  <style>
+    .look-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .look-card {
+      text-align: left;
+      background: var(--field);
+      border: 2px solid var(--line);
+      border-radius: var(--radius);
+      padding: 8px;
+      cursor: pointer;
+      color: var(--ink);
+      font: inherit;
+    }
+    .look-card.sel { border-color: var(--pick); }
+    .swatch {
+      height: 42px;
+      border-radius: 3px;
+      margin-bottom: 6px;
+      border: 1px solid rgba(0, 0, 0, 0.16);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 8px 10px;
+      align-items: center;
+    }
+    .wall-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .wall-row .field { flex: 1 1 180px; }
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="menubar" id="menus"></div>
+    <main class="app-body">
+      <div class="panel">
+        <h2>Desktop Look</h2>
+        <p class="muted">Pick a Look. Every open window updates immediately.</p>
+        <div class="look-grid" id="look-grid"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Personalize</h2>
+        <div class="form-grid">
+          <label for="owner-name">Start menu name</label>
+          <input id="owner-name" class="field" placeholder="Owner">
+
+          <label for="wall-url">Wallpaper</label>
+          <div class="wall-row">
+            <input id="wall-url" class="field" placeholder="Default rolling green hill">
+            <button type="button" class="btn" id="btn-pick-file">Choose Image…</button>
+            <input id="wall-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          </div>
+
+          <label for="autohide">Taskbar</label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;min-height:32px">
+            <input id="autohide" type="checkbox">
+            <span>Auto-hide the taskbar</span>
+          </label>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="btn-save">Save Changes</button>
+          <button type="button" class="btn" id="btn-reset">Reset to Windows XP</button>
+        </div>
+      </div>
+    </main>
+    <footer class="statusbar">
+      <span class="sb-group"><span id="sb-state">Ready</span></span>
+      <span class="sb-group"><span id="sb-look">Look: xp</span></span>
+    </footer>
+  </div>
+
+  <script src="/station/kit.js"></script>
+  <script>
+    const LOOKS = [
+      { id: "xp", name: "Windows XP", note: "Default rolling hill", bg: "linear-gradient(180deg, #2868e8 0%, #7ec0ff 52%, #59a82b 58%, #3c8a1e 100%)" },
+      { id: "quiet", name: "Quiet", note: "Warm neutral paper", bg: "linear-gradient(180deg, #f4f2ec, #e5e1d8)" },
+      { id: "paper", name: "Paper", note: "Soft desk sheet", bg: "linear-gradient(180deg, #faf8f4, #e5e0d4)" },
+      { id: "studio", name: "Studio", note: "Crisp cool gray", bg: "linear-gradient(180deg, #f5f7fa, #d7dde8)" },
+      { id: "slate", name: "Slate", note: "Calm dark focus", bg: "linear-gradient(180deg, #222730, #14171d)" },
+      { id: "95", name: "Windows 95", note: "Classic teal bevel", bg: "#008080" },
+      { id: "mac", name: "Classic Mac", note: "Platinum desktop", bg: "linear-gradient(180deg, #9aa7c2, #c7cedc)" },
+      { id: "aqua", name: "Mac OS X Aqua", note: "Blue gloss", bg: "linear-gradient(180deg, #3c7ac9, #9cc8f3)" },
+    ];
+
+    let prefs = { look: "xp", owner_name: "Owner", wallpaper_url: "", autohide_taskbar: false };
+
+    function renderLooks() {
+      const grid = document.getElementById("look-grid");
+      grid.innerHTML = "";
+      LOOKS.forEach((lk) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "look-card" + (prefs.look === lk.id ? " sel" : "");
+        b.innerHTML = `<div class="swatch" style="background:${lk.bg}"></div><strong>${lk.name}</strong><div class="muted">${lk.note}</div>`;
+        b.addEventListener("click", () => selectLook(lk.id));
+        grid.appendChild(b);
+      });
+      document.getElementById("sb-look").textContent = `Look: ${prefs.look}`;
+    }
+
+    async function selectLook(lookId) {
+      prefs.look = lookId;
+      renderLooks();
+      DeskKit.setLook(lookId);
+      const saved = await DeskKit.api("/api/prefs", { method: "POST", body: JSON.stringify({ look: lookId }) });
+      DeskKit.notifyParent({ desk: "prefs", prefs: saved });
+      document.getElementById("sb-state").textContent = `Switched to ${lookId}`;
+    }
+
+    async function saveAll() {
+      const patch = {
+        look: prefs.look,
+        owner_name: document.getElementById("owner-name").value.trim() || "Owner",
+        wallpaper_url: document.getElementById("wall-url").value.trim(),
+        autohide_taskbar: document.getElementById("autohide").checked,
+      };
+      try {
+        const saved = await DeskKit.api("/api/prefs", { method: "POST", body: JSON.stringify(patch) });
+        prefs = saved;
+        DeskKit.notifyParent({ desk: "prefs", prefs: saved });
+        document.getElementById("sb-state").textContent = "Preferences saved";
+      } catch (err) {
+        document.getElementById("sb-state").textContent = err.message;
+      }
+    }
+
+    function readLocalWallpaper(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1600;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+          document.getElementById("wall-url").value = dataUrl;
+          saveAll();
+        };
+        img.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function load() {
+      prefs = await DeskKit.api("/api/prefs");
+      document.getElementById("owner-name").value = prefs.owner_name || "Owner";
+      document.getElementById("wall-url").value = prefs.wallpaper_url || "";
+      document.getElementById("autohide").checked = !!prefs.autohide_taskbar;
+      renderLooks();
+    }
+
+    DeskKit.buildMenus(document.getElementById("menus"), [
+      { label: "File", items: [{ label: "Save Changes", run: saveAll }] },
+      { label: "View", items: [{ label: "Reset to Windows XP", run: () => { document.getElementById("wall-url").value = ""; selectLook("xp").then(saveAll); } }] },
+    ]);
+
+    document.getElementById("btn-pick-file").addEventListener("click", () => document.getElementById("wall-file").click());
+    document.getElementById("wall-file").addEventListener("change", (e) => readLocalWallpaper(e.target.files[0]));
+    document.getElementById("btn-save").addEventListener("click", saveAll);
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      document.getElementById("wall-url").value = "";
+      document.getElementById("autohide").checked = false;
+      selectLook("xp").then(saveAll);
+    });
+
+    load();
+  </script>
+</body>
+</html>

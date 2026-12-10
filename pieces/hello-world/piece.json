@@ -1,0 +1,12 @@
+{
+  "slug": "hello-world",
+  "name": "Hello Piece",
+  "icon": "piece",
+  "summary": "Copy this 45-line starter folder to build your own desktop app.",
+  "category": "Starter",
+  "desktop": false,
+  "pinned": false,
+  "order": 80,
+  "width": 540,
+  "height": 390
+}

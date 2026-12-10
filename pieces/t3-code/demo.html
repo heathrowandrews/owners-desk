@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-look="xp">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Print room sample</title>
+  <link rel="stylesheet" href="/station/kit.css">
+</head>
+<body>
+  <main class="app-body">
+    <section class="panel">
+      <h1>Print room sample</h1>
+      <p>The sample print job is ready for review. Open the Inbox to check the proof.</p>
+      <button type="button" class="btn primary" id="review">Open Inbox</button>
+    </section>
+  </main>
+  <script src="/station/kit.js"></script>
+  <script>
+    document.getElementById("review").addEventListener("click", () => DeskKit.openPiece("inbox"));
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "slug": "notes",
+  "name": "Notes",
+  "icon": "notes",
+  "summary": "Calm local Markdown notes saved on your computer.",
+  "category": "Workspace",
+  "desktop": true,
+  "pinned": true,
+  "order": 40,
+  "width": 720,
+  "height": 480
+}

@@ -1,0 +1,12 @@
+{
+  "slug": "inbox",
+  "name": "Agent Inbox",
+  "icon": "inbox",
+  "summary": "Review agent asks and approve finished work in one click.",
+  "category": "Agents",
+  "desktop": true,
+  "pinned": true,
+  "order": 30,
+  "width": 780,
+  "height": 520
+}
