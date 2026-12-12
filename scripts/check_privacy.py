@@ -91,6 +91,10 @@ def check_file(name, data, terms):
 def working_files(root, terms, *, release=False):
     findings = []
     for base, dirs, files in os.walk(root):
+        if Path(base) != root and (".git" in dirs or ".git" in files):
+            findings.append("Remove the nested Git repository from the release folder.")
+            dirs.clear()
+            continue
         dirs[:] = [d for d in dirs if d != ".git" and (release or d not in CACHE)]
         for name in list(dirs) + files:
             p = Path(base) / name
@@ -106,7 +110,12 @@ def working_files(root, terms, *, release=False):
 
 def history(root, terms):
     def git(*args):
-        return subprocess.check_output(["git", *args], cwd=root)
+        return subprocess.check_output(["git", *args], cwd=root, stderr=subprocess.PIPE)
+
+    if git("rev-parse", "--show-prefix").strip():
+        return ["Run the history check at the root of the project repository."]
+    if git("rev-parse", "--is-shallow-repository").strip() != b"false":
+        return ["The commit history is incomplete. Use a full clone for the history check."]
 
     findings = []
     seen = set()

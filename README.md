@@ -1,48 +1,68 @@
 # Owner's Desk
 
-A local, XP-inspired desk for agent reviews and notes.
+Review requests and write notes side by side on a local, XP-style desktop.
 
-![The desktop shows a print proof beside its hanging plan.](docs/desktop.png)
+[60-second Mac setup](#mac-quick-start) · [Phone view](docs/phone.png)
 
-## Try the print room
+![The Inbox shows the hill print beside the east wall plan in Notes.](docs/desktop.png)
 
-From the project folder, run this command with Python 3.9 or later.
+## Mac quick start
+
+You need Git, [Python 3.9 or later](https://www.python.org/downloads/macos/) and a browser.
+The demo needs no extra packages or account. T3 Code is optional.
+
+Open Terminal in an empty folder.
+Replace `REPO_URL` with the clone URL or the path to a local repository.
+Run these commands together.
 
 ```sh
-python3 desk.py --demo
+git clone -- "REPO_URL" desk &&
+cd desk &&
+python3 -B -m unittest discover \
+  -s tests &&
+python3 desk.py --demo --port 0
 ```
 
-Select **Approve** on the hill print. Open **Notes** to see the plan for the east wall.
-Each demo starts with fresh sample data. T3 Code is optional.
+The tests check the app and scan the project files for private data.
+When you see **OK**, the demo opens on a free local port.
+If the browser stays closed, open the address in Terminal.
 
-<p><img src="docs/phone.png" width="260" alt="The phone shows the print proof with its size, paper, and Approve button."></p>
+1. In **Agent Inbox**, select **Approve** for the hill print. The open count drops from **2** to **1**.
+2. Select **Open Notes** to see **East wall plan**.
+3. Press **Control+C** in Terminal to stop. Each demo starts with fresh sample data.
 
-## Open your desk
+<details>
+<summary>Setup help</summary>
 
-Extract the project folder. You need Python 3.9 or later and a browser.
-Open the launcher for your system.
+| Problem | Action |
+| --- | --- |
+| No Git | Run `xcode-select --install`. Wait for the tools to install. |
+| No `python3` | Try `python3.14 --version` or `python3.13 --version`. Replace `python3` on both lines with the name that works. |
+| Existing copy | Open Terminal in the project folder. Run the two Python commands. |
 
-| System | Open this file |
+</details>
+
+<details>
+<summary>See the print proof on a phone</summary>
+<p><img src="docs/phone.png" width="260" alt="The phone shows the paper, print size and Approve button."></p>
+</details>
+
+## Keep your work
+
+Run `python3 desk.py` or open the launcher for your system.
+The desk saves your notes and settings in `~/.owners-desk/`.
+Keep the Terminal window open while you work.
+
+| System | Launcher |
 | --- | --- |
 | macOS | **Start Owner's Desk.command** |
 | Windows | **start.bat** |
 | Linux | **Start Desk.desktop**. If your file manager asks, select **Allow Launching**. |
 
-Your browser opens the desk. Select a tool once to open it. Keep the launcher window open while you work. Press **Ctrl+C** in that window to stop.
-You can also run `python3 desk.py` from the project folder. Get Python from [python.org](https://www.python.org/downloads/).
+The desk uses the Python standard library. By default, it listens only on your computer and keeps no access log.
+You can [connect T3 Code](docs/T3-CODE.md) or [build a tool](docs/BUILDING_A_PIECE.md).
 
-| Tool | What you can do |
-| --- | --- |
-| Agent Inbox | Read a request, approve work, or send a reply to the local app. |
-| Notes | Write a note and return to it later. |
-| T3 Code | Open your local coding workspace in a desk window. |
-| Display & Look | Choose a desk style or set a wallpaper. |
+[Contribute](CONTRIBUTING.md) · [Check a release](SECURITY.md#check-a-release) · [The green hill](TRIBUTE.md) · [MIT license](LICENSE)
 
-## How it works
-
-The desk uses the Python standard library and binds to the local computer by default.
-It stores your notes and settings in `~/.owners-desk/`. The server keeps no access log by default.
-The MIT license covers the code and original artwork.
-This project uses original CSS and icons. Microsoft has no affiliation with this project and does not endorse it.
-
-[Connect T3 Code](docs/T3-CODE.md) · [Build a tool](docs/BUILDING_A_PIECE.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [The green hill](TRIBUTE.md) · [License](LICENSE)
+The MIT license covers the code and original artwork. The CSS and icons are original.
+Microsoft has no affiliation with this project and does not endorse it.

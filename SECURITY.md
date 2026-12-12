@@ -19,5 +19,11 @@ Put one term on each line. Keep that file outside Git. Review screenshots before
 
 Report a security problem through the repository's private security report form. Use sample data when you describe it.
 
-Before release, run `python3 scripts/check_privacy.py --history` in the local repository.
-This checks file contents and author details in every commit on the current branch.
+Before release, use a full Git clone. Run this command from the project root.
+
+```sh
+python3 -B scripts/check_privacy.py --history
+```
+
+The check reads the files, commit messages and author details in each commit on the current branch.
+A shallow clone has only part of the history. A ZIP file has no history.

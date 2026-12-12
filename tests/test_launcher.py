@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import queue
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -23,7 +24,8 @@ class LauncherTests(unittest.TestCase):
             command = ["cmd", "/d", "/c", str(desk.ROOT / "start.bat")]
         else:
             name = "Start Owner's Desk.command" if sys.platform == "darwin" else "start.sh"
-            command = [str(desk.ROOT / name)]
+            launcher = desk.ROOT / name
+            command = [str(launcher)] if os.access(launcher, os.X_OK) else ["/bin/sh", str(launcher)]
         with tempfile.TemporaryDirectory() as folder:
             env = {**os.environ, "OWNERS_DESK_HOME": folder}
             proc = subprocess.Popen([*command, "--no-browser", "--port", "0"], cwd=folder, env=env,
@@ -52,6 +54,32 @@ class LauncherTests(unittest.TestCase):
                 proc.wait(timeout=10)
                 proc.stdout.close()
 
+    @unittest.skipIf(os.name == "nt", "The shell launcher runs on Mac and Linux.")
+    def test_versioned_python_from_a_folder_with_spaces(self):
+        with tempfile.TemporaryDirectory(prefix="print room ") as folder:
+            local = Path(folder)
+            (local / "dirname").symlink_to(shutil.which("dirname"))
+            for name in ("python3.13", "python3.14"):
+                with self.subTest(name=name), tempfile.TemporaryDirectory() as tools:
+                    (Path(tools) / name).symlink_to(sys.executable)
+                    env = {**os.environ, "PATH": os.pathsep.join([folder, tools])}
+                    out = subprocess.check_output(
+                        ["/bin/sh", str(desk.ROOT / "start.sh"), "--help"],
+                        cwd=folder, env=env, text=True, timeout=10)
+                    self.assertIn("--demo", out)
+
+    @unittest.skipIf(os.name == "nt", "The Mac launcher uses the shell.")
+    def test_mac_launcher_runs_an_extracted_script(self):
+        launcher = desk.ROOT / "Start Owner's Desk.command"
+        with tempfile.TemporaryDirectory(prefix="print room ") as folder:
+            local = Path(folder)
+            (local / launcher.name).write_bytes(launcher.read_bytes())
+            script = local / "start.sh"
+            script.write_text('echo "Start $1"\n')
+            self.assertFalse(os.access(script, os.X_OK))
+            out = subprocess.check_output(["/bin/sh", str(local / launcher.name), "--demo"], text=True)
+            self.assertEqual(out.strip(), "Start --demo")
+
     @unittest.skipIf(os.name == "nt", "Linux desktop entry uses the POSIX launcher.")
     def test_desktop_entry_handles_a_folder_with_spaces(self):
         entry = desk.ROOT / "Start Desk.desktop"
@@ -66,7 +94,7 @@ class LauncherTests(unittest.TestCase):
 
     def test_second_click_reuses_desk_after_busy_port(self):
         args = argparse.Namespace(host="127.0.0.1", port=8780, demo=False, no_browser=False, verbose=False)
-        with patch.object(desk, "create_server", side_effect=OSError), \
+        with patch("builtins.print"), patch.object(desk, "create_server", side_effect=OSError), \
                 patch.object(desk, "_existing_desk_running", side_effect=[False, True]), \
                 patch.object(desk.webbrowser, "open") as browser:
             self.assertEqual(desk.run(args), 0)
